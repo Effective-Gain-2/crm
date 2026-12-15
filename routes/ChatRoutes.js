@@ -17,7 +17,12 @@ const {
 } = require('../controllers/ChatController'); 
 const { updateContactName } = require('../services/ChatService');
 const { verifyToken } = require('../controllers/UserController');
+const { sugerirRespostaController, resumirConversaController } = require('../controllers/AiAssistController');
 const router = express.Router();
+
+// Copiloto de IA do atendente (schema sempre do token, dentro do controller)
+router.post('/ia/sugerir-resposta', verifyToken, sugerirRespostaController);
+router.post('/ia/resumo', verifyToken, resumirConversaController);
 
 router.get('/getChats/:schema',verifyToken,  getChatsController);
 router.get('/getChat/:userId/:schema/:role', verifyToken, getChatByUserController);

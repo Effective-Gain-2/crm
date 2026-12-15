@@ -224,7 +224,15 @@ const PUBLIC_PATHS = new Set([
 
 const requireEvolutionKey = (req, res, next) => {
   const expected = process.env.EVOLUTION_API_KEY;
-  if (!expected) return next(); // sem chave configurada ainda — não bloqueia o boot
+  // Sem a chave configurada, o webhook FECHA (503) em vez de abrir para a internet:
+  // o registro do webhook na Evolution (buildWebhookConfig) envia exatamente esta
+  // chave no header authorization, e nenhum envio funciona sem ela de qualquer
+  // forma — um deploy sem a env estava deixando /webhook/* público, inclusive a
+  // rota que ENVIA mensagem pelos números dos clientes.
+  if (!expected) {
+    console.error('EVOLUTION_API_KEY ausente: /webhook recusado. Configure a env no crm-backend.');
+    return res.status(503).json({ error: 'Webhook indisponível: EVOLUTION_API_KEY não configurada' });
+  }
   if (req.headers.authorization === expected) return next();
   return res.status(401).json({ error: 'Webhook não autorizado' });
 };
@@ -250,7 +258,9 @@ app.use('/queue', bindAuthParams(queueRoutes));
 app.use('/connection', bindAuthParams(connRoutes));
 app.use('/evo', bindAuthParams(evoRoutes));
 app.use('/chat', bindAuthParams(chatRoutes));
-app.use('/compliance', complianceRoutes);
+// Único router com :schema que estava SEM bindAuthParams: o schema da URL chegava
+// cru ao controller e dali interpolado em SQL — furo de isolamento entre empresas.
+app.use('/compliance', bindAuthParams(complianceRoutes));
 app.use('/contact', bindAuthParams(contactRoutes));
 app.use('/kanban', bindAuthParams(kanbanRoutes));
 app.use('/files', bindAuthParams(filesRoutes));

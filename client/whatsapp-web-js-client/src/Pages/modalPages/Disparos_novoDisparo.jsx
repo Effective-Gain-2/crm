@@ -2,6 +2,7 @@ import axios from 'axios';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as bootstrap from 'bootstrap';
 import { useToast } from '../../contexts/ToastContext';
+import { timestampParaInputs, inputsParaISO, inputsParaTimestamp } from '../../utils/dataLocal';
 
 
 function DisparoModal({ theme, disparo = null, onSave, listaInicial = '', onListaCriada }) {
@@ -57,6 +58,7 @@ function DisparoModal({ theme, disparo = null, onSave, listaInicial = '', onList
   // Voltar handleSave para o formato original, sem loading/success/errorMsg
   // Botão volta ao texto padrão e habilitação padrão
   const [loading, setLoading] = useState(false);
+  const [gerandoVariacoesIA, setGerandoVariacoesIA] = useState(false);
 
   // Estados para validação de campos obrigatórios
   const [errors, setErrors] = useState({
@@ -104,9 +106,11 @@ const limparBase64 = (base64ComPrefixo) => {
   const carregarDisparo = async () => {
   if (disparo) {
     if (disparo.start_date) {
-      const dateObj = new Date(Number(disparo.start_date));
-      setDataInicio(dateObj.toISOString().slice(0, 10));
-      setHoraInicio(dateObj.toTimeString().slice(0, 5));
+      // Data em UTC + hora local misturava fusos: editar um disparo das 22h BRT
+      // abria como dia seguinte, e salvar sem mexer reagendava o envio em 24h.
+      const { date, time } = timestampParaInputs(disparo.start_date);
+      setDataInicio(date);
+      setHoraInicio(time);
     } else {
       setDataInicio('');
       setHoraInicio('');
@@ -549,7 +553,7 @@ const limparBase64 = (base64ComPrefixo) => {
     // recusar (ou pior, nas versões antigas, aceitar em silêncio sem enviar).
     const inicioNoPassado = Boolean(
       dataInicio && horaInicio &&
-      new Date(`${dataInicio}T${horaInicio}:00-03:00`).getTime() < Date.now() - 60_000
+      inputsParaTimestamp(dataInicio, horaInicio) < Date.now() - 60_000
     );
 
     // Modelo só precisa de título, canal e mensagens: alvo e horário pertencem a
@@ -615,7 +619,7 @@ const limparBase64 = (base64ComPrefixo) => {
     setConflitoAgenda(null);
     setLoading(true);
     const start_date = dataInicio && horaInicio
-      ? `${dataInicio}T${horaInicio}:00-03:00`
+      ? inputsParaISO(dataInicio, horaInicio)
       : '';
       
     const mensagensParaSalvar = mensagens.map((msg, index) => {
@@ -875,6 +879,45 @@ const limparBase64 = (base64ComPrefixo) => {
                 value={numMensagens}
                 onChange={(e) => setNumMensagens(Math.min(5, Math.max(1, parseInt(e.target.value) || 1)))}
               />
+            </div>
+            {/* IA: escreve a mensagem 1 e gera as demais como variações — texto
+                idêntico em massa é assinatura de robô (o compliance bloqueia a
+                partir de 30 números em 24h com o mesmo texto). */}
+            <div className="mb-3 d-flex align-items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                className={`btn btn-2-${theme} btn-sm`}
+                disabled={gerandoVariacoesIA || numMensagens < 2 || !(mensagens[0]?.text || '').trim()}
+                title={numMensagens < 2
+                  ? 'Aumente o número de mensagens para gerar variações'
+                  : 'Gera variações da mensagem 1 para preencher as demais'}
+                onClick={async () => {
+                  setGerandoVariacoesIA(true);
+                  try {
+                    const { data } = await axios.post(`${url}/campaing/ia/variacoes`, {
+                      texto: mensagens[0].text,
+                      quantidade: numMensagens - 1,
+                      schema,
+                    }, { withCredentials: true });
+                    const variacoes = Array.isArray(data?.variacoes) ? data.variacoes : [];
+                    if (variacoes.length === 0) throw new Error('sem variações');
+                    setMensagens((prev) => prev.map((m, i) =>
+                      (i === 0 || i > variacoes.length) ? m : { ...m, text: variacoes[i - 1] }
+                    ));
+                    showSuccess(`${Math.min(variacoes.length, numMensagens - 1)} variação(ões) gerada(s) — revise antes de salvar.`);
+                  } catch (error) {
+                    showError(error.response?.data?.error || 'Não foi possível gerar as variações.');
+                  } finally {
+                    setGerandoVariacoesIA(false);
+                  }
+                }}
+              >
+                <i className={`bi ${gerandoVariacoesIA ? 'bi-hourglass-split' : 'bi-stars'} me-1`}></i>
+                {gerandoVariacoesIA ? 'Gerando variações…' : 'Gerar variações com IA'}
+              </button>
+              <span className={`card-subtitle-${theme}`} style={{ fontSize: '0.78rem' }}>
+                Variar o texto entre as mensagens reduz o risco de bloqueio do número.
+              </span>
             </div>
             {/* Campos de Mensagens */}
            {Array.isArray(mensagens) && mensagens.map((mensagem, index) => (

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, Button, Form } from 'react-bootstrap';
 import axios from 'axios';
+import { inputsParaISO } from '../../utils/dataLocal';
 
 // Usa um modelo pronto contra uma lista existente: escolhe a lista, marca data e
 // hora, e o servidor clona o modelo numa execução própria (o modelo fica intacto).
@@ -53,7 +54,7 @@ function UsarModeloModal({ theme, show, onHide, modelo, onAgendado }) {
       const { data } = await axios.post(`${url}/campaing/executar-modelo`, {
         modelo_id: modelo.id,
         lista_id: listaSelecionada,
-        start_date: `${dataDisparo}T${horaDisparo}:00-03:00`,
+        start_date: inputsParaISO(dataDisparo, horaDisparo),
         schema,
       }, { withCredentials: true });
 

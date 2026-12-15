@@ -177,7 +177,9 @@ const loginController = async (req, res) => {
         if (!session) return res.status(403).json({ success: false, error: 'Acesso à empresa indisponível' });
 
         issueSession(req, res, account, session);
-        changeOnline(session.local_user_id, session.schema);
+        // fire-and-forget de propósito (não atrasa o login), mas com catch: uma falha
+        // transitória do banco aqui era unhandled rejection e DERRUBAVA o processo.
+        changeOnline(session.local_user_id, session.schema).catch((e) => console.error("changeOnline:", e.message));
         return res.status(200).json({
             success: true,
             needsSelection: false,
@@ -226,7 +228,9 @@ const selectCompanyController = async (req, res) => {
         if (!session) return res.status(403).json({ success: false, error: 'Sem acesso a esta empresa' });
 
         issueSession(req, res, account, session);
-        changeOnline(session.local_user_id, session.schema);
+        // fire-and-forget de propósito (não atrasa o login), mas com catch: uma falha
+        // transitória do banco aqui era unhandled rejection e DERRUBAVA o processo.
+        changeOnline(session.local_user_id, session.schema).catch((e) => console.error("changeOnline:", e.message));
         return res.status(200).json({
             success: true,
             user: { id: session.local_user_id, name: account.name, email: account.email },
@@ -295,7 +299,7 @@ const logoutController = async (req, res) => {
         if (token) {
             try {
                 const dec = jwt.verify(token, ACCESS_SECRET());
-                if (dec.typ === 'access') changeOffline(dec.local_user_id, dec.schema);
+                if (dec.typ === "access") changeOffline(dec.local_user_id, dec.schema).catch((e) => console.error("changeOffline:", e.message));
             } catch (e) { /* token já inválido */ }
         }
         clearAuthCookies(res);
