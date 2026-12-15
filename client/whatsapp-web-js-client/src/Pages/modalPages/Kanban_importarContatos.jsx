@@ -5,6 +5,7 @@ import { Modal, Button, Form } from 'react-bootstrap';
 import * as XLSX from 'xlsx';
 import axios from 'axios';
 import { socket } from '../../socket';
+import { inputsParaISO } from '../../utils/dataLocal';
 
 function ImportarContatosModal({ theme, show, onHide, funil }) {
   const [file, setFile] = useState(null);
@@ -99,7 +100,7 @@ function ImportarContatosModal({ theme, show, onHide, funil }) {
       const { data } = await axios.post(`${url}/campaing/executar-modelo`, {
         modelo_id: modeloSelecionado,
         lista_id: listaImportada.id,
-        start_date: `${dataDisparo}T${horaDisparo}:00-03:00`,
+        start_date: inputsParaISO(dataDisparo, horaDisparo),
         schema,
       }, { withCredentials: true });
 

@@ -1,6 +1,6 @@
 const pool = require('../db/queries');
 const { v4: uuidv4 } = require('uuid');
-const { getContactsInKanbanStage, updateContactInKanban } = require('./KanbanService');
+const { getContactsInKanbanStage, updateContactInKanban, safeSector } = require('./KanbanService');
 const { getContatosDaLista } = require('./ListaService');
 const { sendTextMessage } = require('../requests/evolution');
 const { sendBlastMessage, sendMediaBlastMessage } = require('./MessageBlast');
@@ -592,8 +592,9 @@ const scheduleCampaingBlast = async (campaing, sector, schema, intervalo, new_st
         return;
       }
     } else {
+      // sector vem do corpo da requisição e entra interpolado no nome da tabela.
       const kanban = await pool.query(
-        `SELECT * FROM ${schema}.kanban_${sector} WHERE id=$1`, [campaing.kanban_stage]
+        `SELECT * FROM ${schema}.kanban_${safeSector(sector)} WHERE id=$1`, [campaing.kanban_stage]
       );
       if (kanban.rowCount === 0) {
         console.error(`Erro: Etapa Kanban com ID ${campaing.kanban_stage} não encontrada para o setor ${sector}.`);
@@ -815,7 +816,7 @@ const startCampaing = async (campaing_id, timer, schema) => {
     }
     
     const kanban = await pool.query(
-      `SELECT * FROM ${schema}.kanban_${campaing.rows[0].sector} WHERE id=$1`, [campaing.rows[0].kanban_stage]
+      `SELECT * FROM ${schema}.kanban_${safeSector(campaing.rows[0].sector)} WHERE id=$1`, [campaing.rows[0].kanban_stage]
     );
     
     if (kanban.rowCount === 0) {

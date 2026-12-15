@@ -1,10 +1,20 @@
 const { statusDasConexoes } = require('../services/ComplianceService');
+const { SCHEMA_RE } = require('../utils/validateSchema');
 const pool = require('../db/queries');
+
+// O schema vem SEMPRE do token (req.auth). O valor da URL/body só vale como
+// fallback de compatibilidade e ainda passa pelo formato — ele é interpolado
+// em SQL mais abaixo, então nada fora do padrão pode chegar lá.
+const schemaDaRequisicao = (req, extra) => {
+  const schema = req.auth?.schema || extra;
+  if (!SCHEMA_RE.test(schema || '')) throw new Error(`Schema inválido: ${schema}`);
+  return schema;
+};
 
 // Painel de risco por numero: quanto ja saiu hoje, quanto falta, pausas e bloqueios.
 const statusController = async (req, res) => {
   try {
-    const schema = req.params?.schema || req.auth?.schema;
+    const schema = schemaDaRequisicao(req, req.params?.schema);
     const result = await statusDasConexoes(schema);
     res.status(200).json(result);
   } catch (error) {
@@ -16,7 +26,7 @@ const statusController = async (req, res) => {
 // Ultimos bloqueios (auditoria) — para entender POR QUE algo nao saiu
 const bloqueiosController = async (req, res) => {
   try {
-    const schema = req.params?.schema || req.auth?.schema;
+    const schema = schemaDaRequisicao(req, req.params?.schema);
     const r = await pool.query(
       `SELECT e.created_at, e.contact_phone, e.tipo, e.origem, e.motivo, c.name AS conexao
          FROM ${schema}.envio_log e
@@ -35,7 +45,7 @@ const bloqueiosController = async (req, res) => {
 // e retomada manual de uma conexao pausada.
 const configurarController = async (req, res) => {
   try {
-    const schema = req.body?.schema || req.auth?.schema;
+    const schema = schemaDaRequisicao(req, req.body?.schema);
     const { connection_id, limite_diario, bloquear_frios, retomar } = req.body || {};
     if (!connection_id) return res.status(400).json({ error: 'connection_id obrigatorio' });
 

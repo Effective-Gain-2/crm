@@ -93,8 +93,9 @@ function groupMessagesByDate(messages) {
 function DropdownComponent({ theme, selectedChat, handleChatClick, setChats, setSelectedChat, setSelectedMessages, onEditName }) {
   const { showError, showSuccess } = useToast();
   const url = process.env.REACT_APP_URL;
-  const userData = JSON.parse(localStorage.getItem('user'));
-  const schema = userData.schema;
+  let userData = null;
+  try { userData = JSON.parse(localStorage.getItem('user')); } catch { userData = null; }
+  const schema = userData?.schema;
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [showChangeQueueModal, setShowChangeQueueModal] = useState(false);
   const [showListaAgendamentosModal, setShowListaAgendamentosModal] = useState(false);
@@ -292,14 +293,17 @@ function ChatPage({ theme, chat_id} ) {
   const selectedChatRef = useRef(null);
   const mediaStreamRef = useRef(null);
   const messagesEndRef = useRef(null);
-  const userData = JSON.parse(localStorage.getItem('user'));
+  // Parse defensivo: na janela do logout/401 o 'user' já foi removido e qualquer
+  // re-render desta página crashava o app antes do redirect para o login.
+  let userData = null;
+  try { userData = JSON.parse(localStorage.getItem('user')); } catch { userData = null; }
   // Perfil de visualização vê os leads/conversas mas não atende (não envia mensagem) —
   // backend já bloqueia nas rotas de envio; aqui só evita o usuário tentar em vão.
   const souVisualizador = userData?.role === 'visualizador';
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState(null);
   const [audioChunks, setAudioChunks] = useState([]);
-  const schema = userData.schema;
+  const schema = userData?.schema;
   const [recordingTime, setRecordingTime] = useState(0);
   const recordingIntervalRef = useRef(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -432,12 +436,19 @@ function ChatPage({ theme, chat_id} ) {
   };
 
   useEffect(()=>{
+    // deps era `schema` SEM colchetes: com user sem schema isso virava deps
+    // undefined e o efeito rodava a CADA render — loop infinito de GETs.
+    if (!userData?.id || !schema) return;
     const fetchUserQueues = async () => {
-      const response = await axios.get(`${url}/queue/get-user-queue/${userData.id}/${schema}`)
-      setUserQueues(Array.isArray(response.data.result)?response.data.result:[response.data.result])
-    } 
+      try {
+        const response = await axios.get(`${url}/queue/get-user-queue/${userData.id}/${schema}`)
+        setUserQueues(Array.isArray(response.data.result)?response.data.result:[response.data.result])
+      } catch (error) {
+        console.error('Erro ao buscar filas do usuário:', error)
+      }
+    }
     fetchUserQueues()
-  }, schema)
+  }, [schema])
 
   useEffect(() => {
     if (preferences.chatsTab && preferences.chatsTab !== selectedTab

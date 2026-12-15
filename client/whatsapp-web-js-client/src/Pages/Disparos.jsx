@@ -13,8 +13,14 @@ import VerListaModal from './modalPages/Disparos_verLista';
 import ChatPage from './Chats';
 import { useToast } from '../contexts/ToastContext';
 
-const userData = JSON.parse(localStorage.getItem('user'));
-const isAdmin = ['admin', 'tecnico', 'master', 'lider'].includes(userData?.role);
+// LER o usuário com try/catch e DENTRO do componente: o JSON.parse em escopo de
+// módulo rodava na avaliação do bundle — um 'user' corrompido no localStorage
+// deixava o app inteiro (até o Login) em tela branca, antes de qualquer
+// ErrorBoundary montar. E o papel congelado no load mantinha permissões de UI
+// do usuário anterior após trocar de conta sem F5.
+const lerUsuario = () => {
+  try { return JSON.parse(localStorage.getItem('user')) || null; } catch { return null; }
+};
 
 function formatDateHour(timestamp) {
   let ts = Number(timestamp);
@@ -65,7 +71,8 @@ function DisparosPage({ theme }) {
   const [mostrarListas, setMostrarListas] = useState(false);
   const [listaParaDisparo, setListaParaDisparo] = useState('');
   const [modeloParaUsar, setModeloParaUsar] = useState(null);
-  const userData = JSON.parse(localStorage.getItem('user')); 
+  const userData = lerUsuario();
+  const isAdmin = ['admin', 'tecnico', 'master', 'lider'].includes(userData?.role);
   const schema = userData?.schema
   const url = process.env.REACT_APP_URL;
   const [disparos, setDisparos] = useState([]);

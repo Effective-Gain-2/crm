@@ -2,6 +2,7 @@ import axios from 'axios';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as bootstrap from 'bootstrap';
 import { useToast } from '../../contexts/ToastContext';
+import { timestampParaInputs, inputsParaISO, inputsParaTimestamp } from '../../utils/dataLocal';
 
 
 function DisparoModal({ theme, disparo = null, onSave, listaInicial = '', onListaCriada }) {
@@ -104,9 +105,11 @@ const limparBase64 = (base64ComPrefixo) => {
   const carregarDisparo = async () => {
   if (disparo) {
     if (disparo.start_date) {
-      const dateObj = new Date(Number(disparo.start_date));
-      setDataInicio(dateObj.toISOString().slice(0, 10));
-      setHoraInicio(dateObj.toTimeString().slice(0, 5));
+      // Data em UTC + hora local misturava fusos: editar um disparo das 22h BRT
+      // abria como dia seguinte, e salvar sem mexer reagendava o envio em 24h.
+      const { date, time } = timestampParaInputs(disparo.start_date);
+      setDataInicio(date);
+      setHoraInicio(time);
     } else {
       setDataInicio('');
       setHoraInicio('');
@@ -549,7 +552,7 @@ const limparBase64 = (base64ComPrefixo) => {
     // recusar (ou pior, nas versões antigas, aceitar em silêncio sem enviar).
     const inicioNoPassado = Boolean(
       dataInicio && horaInicio &&
-      new Date(`${dataInicio}T${horaInicio}:00-03:00`).getTime() < Date.now() - 60_000
+      inputsParaTimestamp(dataInicio, horaInicio) < Date.now() - 60_000
     );
 
     // Modelo só precisa de título, canal e mensagens: alvo e horário pertencem a
@@ -615,7 +618,7 @@ const limparBase64 = (base64ComPrefixo) => {
     setConflitoAgenda(null);
     setLoading(true);
     const start_date = dataInicio && horaInicio
-      ? `${dataInicio}T${horaInicio}:00-03:00`
+      ? inputsParaISO(dataInicio, horaInicio)
       : '';
       
     const mensagensParaSalvar = mensagens.map((msg, index) => {

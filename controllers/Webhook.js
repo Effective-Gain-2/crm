@@ -1159,6 +1159,11 @@ module.exports = (broadcastMessage) => {
 
 app.post('/resposta', async(req, res)=>{
     try {
+        // O schema vem do corpo e é interpolado em SQL adiante (saveMessage):
+        // só passa se tiver formato válido E for uma empresa registrada.
+        if (!(await isValidSchema(req.body.schema))) {
+            return res.status(400).json({ error: 'Schema inválido' });
+        }
         const message = new Message(
           uuidv4(),
           req.body.body,

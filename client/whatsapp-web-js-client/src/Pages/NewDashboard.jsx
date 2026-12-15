@@ -33,7 +33,9 @@ ChartJS.register(
 
 function NewDashboard({ theme }) {
   const url = process.env.REACT_APP_URL;
-  const userData = JSON.parse(localStorage.getItem('user'));
+  // Parse defensivo: 'user' ausente/corrompido (janela do logout) não pode crashar o render.
+  let userData = null;
+  try { userData = JSON.parse(localStorage.getItem('user')); } catch { userData = null; }
   const schema = userData?.schema;
 
   // Estados de filtros
@@ -164,7 +166,7 @@ function NewDashboard({ theme }) {
   // Verificar se há erros
   const hasErrors = Object.values(error).some(err => err !== null);
   const isLoading = Object.values(loading).some(load => load);
-  if(userData.role==='user'){
+  if(userData?.role==='user'){
     return(
       <div className="container-fluid ps-2 pe-0" style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <div className="mb-4">
@@ -196,7 +198,7 @@ function NewDashboard({ theme }) {
                       {(!data.reportData || data.reportData.length === 0) && (
                         <tr><td colSpan={9} className="text-center">Nenhum dado encontrado</td></tr>
                       )}
-                      {data.reportData?.slice(0, 10).filter(['tecnico','admin','master','lider'].includes(userData.role)?r=>r.id!==null:r=>r.user_id===userData.id).map((row, idx) => (
+                      {data.reportData?.slice(0, 10).filter(['tecnico','admin','master','lider'].includes(userData?.role)?r=>r.id!==null:r=>r.user_id===userData?.id).map((row, idx) => (
                         <tr key={idx} className={idx % 2 === 0 ? `table-light-${theme}` : ''}>
                           <td>{new Date().toLocaleDateString('pt-BR')}</td>
                           <td>WhatsApp</td>
@@ -965,7 +967,7 @@ function NewDashboard({ theme }) {
                       {(!data.reportData || data.reportData.length === 0) && (
                         <tr><td colSpan={9} className="text-center">Nenhum dado encontrado</td></tr>
                       )}
-                      {data.reportData?.slice(0, 10).filter(['tecnico','admin','master','lider'].includes(userData.role)?r=>r.id!==null:r=>r.user_id===userData.id).map((row, idx) => (
+                      {data.reportData?.slice(0, 10).filter(['tecnico','admin','master','lider'].includes(userData?.role)?r=>r.id!==null:r=>r.user_id===userData?.id).map((row, idx) => (
                         <tr key={idx} className={idx % 2 === 0 ? `table-light-${theme}` : ''}>
                           <td>{new Date().toLocaleDateString('pt-BR')}</td>
                           <td>WhatsApp</td>

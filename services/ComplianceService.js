@@ -10,6 +10,14 @@
  * do CRM (atendente, agente de IA e disparo) passa por elas.
  */
 const pool = require('../db/queries');
+const { SCHEMA_RE } = require('../utils/validateSchema');
+
+// Schema entra interpolado nas queries deste serviço (identificador não é
+// parametrizável): valida o formato antes de qualquer uso.
+const safeSchema = (schema) => {
+  if (!SCHEMA_RE.test(schema || '')) throw new Error(`Nome de schema invalido: ${schema}`);
+  return schema;
+};
 
 // Curva de aquecimento por IDADE da conexão. Número novo disparando volume é o
 // padrão clássico de bloqueio; sobe devagar nas primeiras semanas.
@@ -234,6 +242,7 @@ const registrarEnviado = async (ctx, dados) =>
   registrar(ctx, Object.assign({}, dados, { status: 'enviado' }));
 
 const statusDasConexoes = async (schema) => {
+  safeSchema(schema);
   const conns = await pool.query(`SELECT * FROM ${schema}.connections ORDER BY name`);
   const saida = [];
   for (const c of conns.rows) {

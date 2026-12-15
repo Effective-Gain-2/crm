@@ -1,7 +1,19 @@
 const pool = require("../db/queries");
 const { v4: uuidv4 } = require("uuid");
 
+// O nome do funil entra interpolado em "kanban_<funil>" (identificador não é
+// parametrizável). Sem este filtro, qualquer texto vindo do request viraria SQL
+// arbitrário — inclusive múltiplos statements. Todo uso de sector/funil passa aqui.
+const SECTOR_RE = /^[a-z0-9_]{1,40}$/i;
+const safeSector = (sector) => {
+  if (!SECTOR_RE.test(String(sector || ''))) {
+    throw new Error(`Nome de funil inválido: ${String(sector).slice(0, 60)}`);
+  }
+  return sector;
+};
+
 const createKanbanStage = async (name, pos, color, sector, schema) => {
+  safeSector(sector);
   const stageExists = await pool.query(
     `SELECT * FROM ${schema}.kanban_${sector} WHERE etapa=$1`,
     [name]
@@ -29,6 +41,7 @@ const updateContactInKanban = async (number, stage_id, schema) => {
 }
 
 const insertInKanbanStage = async (stageName, sector, number, schema) => {
+  safeSector(sector);
   // Verifica se a tabela do kanban existe
   const tableExists = await pool.query(
     `SELECT EXISTS (
@@ -128,6 +141,7 @@ const getContactsInKanbanStage = async (stage, schema) => {
 };
 
 const getKanbanStages = async(funil, schema)=>{
+  safeSector(funil);
   const stages = await pool.query(
     `SELECT * FROM ${schema}.kanban_${funil} ORDER BY pos ASC NULLS LAST, etapa ASC`  
   )
@@ -152,6 +166,7 @@ const getFunis = async (schema) => {
 }
 const getChatsInKanban = async (sector, schema) => {
   try {
+    safeSector(sector);
     const etapas = await pool.query(
       `SELECT id FROM ${schema}.kanban_${sector}`
     );
@@ -184,6 +199,7 @@ const changeKanbanStage = async (chat_id, stage_id, schema) => {
 }
 
 const updateStageName = async (etapa_id, etapa_nome, color, sector, schema) => {
+  safeSector(sector);
   if(color){
     await pool.query(
     `UPDATE ${schema}.kanban_${sector} set etapa=$1, color=$3 where id=$2`,[etapa_nome, etapa_id, color]
@@ -196,12 +212,14 @@ const updateStageName = async (etapa_id, etapa_nome, color, sector, schema) => {
 }
 
 const updateStageIndex = async (etapa_id, index, sector, schema) => {
+  safeSector(sector);
   await pool.query(
     `UPDATE ${schema}.kanban_${sector} set pos=$1 where id=$2`,[index, etapa_id]
   )
 }
 
 const createFunil = async (sector, schema) => {
+  safeSector(sector);
   await pool.query(
     `CREATE TABLE IF NOT EXISTS ${schema}.kanban_${sector}(
       id uuid primary key,
@@ -212,6 +230,7 @@ const createFunil = async (sector, schema) => {
   )
 }
 const deleteFunil = async (sector, schema) => {
+  safeSector(sector);
   // Coleta as etapas antes de dropar para limpar órfãos
   let stageIds = [];
   try {
@@ -230,6 +249,7 @@ const deleteFunil = async (sector, schema) => {
   await pool.query(`DELETE FROM ${schema}.opportunities WHERE funnel = lower($1) AND stage_id IS NULL AND status = 'open'`, [sector]).catch(() => {});
 }
 const deleteEtapa = async (etapa_id, sector, schema) => {
+  safeSector(sector);
   await pool.query(
     `DELETE FROM ${schema}.kanban_${sector} where id=$1`, [etapa_id]
   )
@@ -239,6 +259,7 @@ const deleteEtapa = async (etapa_id, sector, schema) => {
 }
 // Move um CONTATO para outro funil (primeira etapa por padrão)
 const changeContactFunnel = async (contact_number, to_sector, to_stage_id, schema) => {
+  safeSector(to_sector);
   // etapa destino: informada ou primeira do funil de destino
   let target = to_stage_id;
   if (!target) {
@@ -272,6 +293,7 @@ const getCustomFields = async (schema) => {
 }
 
 module.exports = {
+  safeSector,
   changeContactFunnel,
   createKanbanStage,
   insertInKanbanStage,
