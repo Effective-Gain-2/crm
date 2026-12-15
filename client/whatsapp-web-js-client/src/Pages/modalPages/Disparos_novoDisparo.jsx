@@ -58,6 +58,7 @@ function DisparoModal({ theme, disparo = null, onSave, listaInicial = '', onList
   // Voltar handleSave para o formato original, sem loading/success/errorMsg
   // Botão volta ao texto padrão e habilitação padrão
   const [loading, setLoading] = useState(false);
+  const [gerandoVariacoesIA, setGerandoVariacoesIA] = useState(false);
 
   // Estados para validação de campos obrigatórios
   const [errors, setErrors] = useState({
@@ -878,6 +879,45 @@ const limparBase64 = (base64ComPrefixo) => {
                 value={numMensagens}
                 onChange={(e) => setNumMensagens(Math.min(5, Math.max(1, parseInt(e.target.value) || 1)))}
               />
+            </div>
+            {/* IA: escreve a mensagem 1 e gera as demais como variações — texto
+                idêntico em massa é assinatura de robô (o compliance bloqueia a
+                partir de 30 números em 24h com o mesmo texto). */}
+            <div className="mb-3 d-flex align-items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                className={`btn btn-2-${theme} btn-sm`}
+                disabled={gerandoVariacoesIA || numMensagens < 2 || !(mensagens[0]?.text || '').trim()}
+                title={numMensagens < 2
+                  ? 'Aumente o número de mensagens para gerar variações'
+                  : 'Gera variações da mensagem 1 para preencher as demais'}
+                onClick={async () => {
+                  setGerandoVariacoesIA(true);
+                  try {
+                    const { data } = await axios.post(`${url}/campaing/ia/variacoes`, {
+                      texto: mensagens[0].text,
+                      quantidade: numMensagens - 1,
+                      schema,
+                    }, { withCredentials: true });
+                    const variacoes = Array.isArray(data?.variacoes) ? data.variacoes : [];
+                    if (variacoes.length === 0) throw new Error('sem variações');
+                    setMensagens((prev) => prev.map((m, i) =>
+                      (i === 0 || i > variacoes.length) ? m : { ...m, text: variacoes[i - 1] }
+                    ));
+                    showSuccess(`${Math.min(variacoes.length, numMensagens - 1)} variação(ões) gerada(s) — revise antes de salvar.`);
+                  } catch (error) {
+                    showError(error.response?.data?.error || 'Não foi possível gerar as variações.');
+                  } finally {
+                    setGerandoVariacoesIA(false);
+                  }
+                }}
+              >
+                <i className={`bi ${gerandoVariacoesIA ? 'bi-hourglass-split' : 'bi-stars'} me-1`}></i>
+                {gerandoVariacoesIA ? 'Gerando variações…' : 'Gerar variações com IA'}
+              </button>
+              <span className={`card-subtitle-${theme}`} style={{ fontSize: '0.78rem' }}>
+                Variar o texto entre as mensagens reduz o risco de bloqueio do número.
+              </span>
             </div>
             {/* Campos de Mensagens */}
            {Array.isArray(mensagens) && mensagens.map((mensagem, index) => (

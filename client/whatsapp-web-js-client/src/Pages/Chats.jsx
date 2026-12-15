@@ -350,6 +350,40 @@ function ChatPage({ theme, chat_id} ) {
   const navigate = useNavigate();
   const [userQueues, setUserQueues] = useState([])
   const [showQuickMsgPopover, setShowQuickMsgPopover] = useState(false);
+  // ---- Copiloto de IA do atendente ----
+  // Sugestão preenche o CAMPO de mensagem (o atendente revisa e envia — a IA
+  // nunca envia sozinha por aqui); resumo abre um popover sobre a conversa.
+  const [gerandoSugestaoIA, setGerandoSugestaoIA] = useState(false);
+  const [resumoIA, setResumoIA] = useState(null); // null | { carregando, texto }
+
+  const handleSugerirRespostaIA = async () => {
+    if (!selectedChat || gerandoSugestaoIA) return;
+    setGerandoSugestaoIA(true);
+    try {
+      const { data } = await axios.post(`${url}/chat/ia/sugerir-resposta`,
+        { chat_id: selectedChat.id, schema }, { withCredentials: true });
+      if (data?.texto) setNewMessage(data.texto);
+    } catch (error) {
+      showError(error.response?.data?.error || 'Não foi possível gerar a sugestão.');
+    } finally {
+      setGerandoSugestaoIA(false);
+    }
+  };
+
+  const handleResumoIA = async () => {
+    if (!selectedChat) return;
+    if (resumoIA) { setResumoIA(null); return; } // segundo clique fecha
+    setResumoIA({ carregando: true, texto: '' });
+    try {
+      const { data } = await axios.post(`${url}/chat/ia/resumo`,
+        { chat_id: selectedChat.id, schema }, { withCredentials: true });
+      setResumoIA({ carregando: false, texto: data?.texto || '' });
+    } catch (error) {
+      setResumoIA(null);
+      showError(error.response?.data?.error || 'Não foi possível resumir a conversa.');
+    }
+  };
+
   const quickMsgBtnRef = useRef();
   const inputRef = useRef(null);
   const [quickMsgIndex, setQuickMsgIndex] = useState(-1);
@@ -2553,6 +2587,44 @@ const handleImageUpload = async (event) => {
   >
     <i className="bi bi-lightning-charge"></i>
   </button>
+  <button
+    className={`btn btn-2-${theme}`}
+    title="Sugerir resposta com IA (preenche o campo para você revisar)"
+    onClick={handleSugerirRespostaIA}
+    disabled={!selectedChat || souVisualizador || gerandoSugestaoIA}
+  >
+    <i className={`bi ${gerandoSugestaoIA ? 'bi-hourglass-split' : 'bi-stars'}`}></i>
+  </button>
+  <button
+    className={`btn btn-2-${theme}`}
+    title="Resumo da conversa (IA)"
+    onClick={handleResumoIA}
+    disabled={!selectedChat}
+  >
+    <i className="bi bi-card-text"></i>
+  </button>
+  {resumoIA && (
+    <div
+      style={{
+        position: 'absolute', left: 0, bottom: '100%', marginBottom: 8,
+        width: 380, maxWidth: '80vw',
+        background: `var(--bg-color-${theme})`, color: `var(--color-${theme})`,
+        border: `1px solid var(--border-color-${theme})`, borderRadius: 8,
+        boxShadow: '0 2px 8px var(--shadow-color, rgba(0,0,0,0.15))',
+        zIndex: 1001, padding: 12,
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+        <strong style={{ fontSize: 14 }}><i className="bi bi-stars me-1"></i>Resumo da conversa</strong>
+        <button type="button" className={`btn btn-2-${theme} btn-sm`} style={{ padding: '0 6px' }} onClick={() => setResumoIA(null)}>
+          <i className="bi bi-x-lg" style={{ fontSize: 12 }}></i>
+        </button>
+      </div>
+      <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', maxHeight: 260, overflowY: 'auto' }}>
+        {resumoIA.carregando ? 'Resumindo a conversa…' : resumoIA.texto}
+      </div>
+    </div>
+  )}
   {showQuickMsgPopover && (
     <div
       id="quickMsgPopover"
